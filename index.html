@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Carnegie Daily</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1E6B66">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Carnegie Daily">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<script src="jszip.min.js"></script>
+<style>
+/* Layout: one calm reading column, a sticky header with streak, three views (Today / Read / Principles) */
+:root{
+  --bg:#EEF2F1; --surface:#FFFFFF; --ink:#18222C; --muted:#5B6874; --line:#D5DDDC;
+  --accent:#1E6B66; --accent-ink:#FFFFFF; --accent-soft:#DCEBE9; --flame:#C98A12;
+  --display:"Young Serif", Georgia, serif;
+  --read:"Source Serif 4", Georgia, "Times New Roman", serif;
+  --ui:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --fs-read:1.125rem;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#11171B; --surface:#192127; --ink:#E4E9EB; --muted:#93A0A8; --line:#2A353C;
+  --accent:#62BDB5; --accent-ink:#0D1A19; --accent-soft:#1C3532; --flame:#E7B04A; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11171B; --surface:#192127; --ink:#E4E9EB; --muted:#93A0A8; --line:#2A353C;
+  --accent:#62BDB5; --accent-ink:#0D1A19; --accent-soft:#1C3532; --flame:#E7B04A; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:15px;line-height:1.5}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:700px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:14px 10px;border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-family:var(--display);font-size:1.35rem;margin:0}
+.streak{display:flex;align-items:center;gap:6px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--flame);font-size:.95rem}
+.streak svg{width:18px;height:18px}
+nav{display:flex;gap:4px;margin-top:12px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:4px}
+nav button{flex:1;border:0;background:transparent;color:var(--muted);font:500 .9rem var(--ui);padding:8px 6px;border-radius:7px;cursor:pointer}
+nav button[aria-selected="true"]{background:var(--accent);color:var(--accent-ink)}
+button:focus-visible,input:focus-visible,select:focus-visible,label.file:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+main{padding-top:24px;display:flex;flex-direction:column;gap:20px}
+.eyebrow{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0}
+h2{font-family:var(--display);font-weight:400;font-size:1.9rem;line-height:1.2;margin:4px 0 0;text-wrap:balance}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px}
+.principle .num{font-family:var(--display);font-size:3.2rem;line-height:1;color:var(--accent)}
+.principle .head{display:flex;gap:18px;align-items:flex-start}
+.principle .head>div{min-width:0}
+.principle p.why{font-family:var(--read);font-size:1.08rem;margin:14px 0 0;max-width:62ch}
+.try{margin-top:16px;background:var(--accent-soft);border-radius:10px;padding:14px 16px}
+.try strong{display:block;font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px;color:var(--accent)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);font:500 .9rem var(--ui);padding:9px 14px;border-radius:9px;cursor:pointer}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.done{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.btn:disabled{opacity:.45;cursor:default}
+.spacer{flex:1}
+.muted{color:var(--muted)}
+.small{font-size:.85rem}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--accent);width:0}
+.reading{font-family:var(--read);font-size:var(--fs-read);line-height:1.7;max-width:65ch}
+.reading p{margin:0 0 1em}
+.reading h3{font-family:var(--display);font-weight:400;font-size:1.4em;line-height:1.25;margin:1.4em 0 .6em;text-wrap:balance}
+.reading h3:first-child{margin-top:0}
+.import{display:flex;flex-direction:column;gap:14px}
+label.file{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+label.file input{position:absolute;opacity:0;width:1px;height:1px}
+textarea{width:100%;min-height:120px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font:var(--fs-read)/1.5 var(--read);padding:10px}
+select{font:500 .9rem var(--ui);padding:7px 8px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.settings{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.settings label{display:flex;gap:8px;align-items:center;font-size:.88rem;color:var(--muted)}
+.part{margin-top:8px}
+.part h3{font-family:var(--display);font-weight:400;font-size:1.3rem;margin:0 0 10px}
+.plist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.plist li{border-top:1px solid var(--line)}
+.plist button{all:unset;box-sizing:border-box;display:flex;gap:14px;width:100%;padding:12px 2px;cursor:pointer;align-items:baseline}
+.plist button:focus-visible{outline:2px solid var(--accent)}
+.plist .n{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600;min-width:2ch;text-align:right}
+.plist .t{flex:1;min-width:0}
+.plist .ok{color:var(--accent);font-size:.8rem;font-weight:600}
+.plist .detail{padding:0 2px 14px 34px;font-family:var(--read);font-size:1rem}
+.confirm{background:var(--accent-soft);border-radius:10px;padding:12px 14px}
+.note{font-size:.82rem;color:var(--muted)}
+.week{display:flex;gap:6px}
+.week span{flex:1;text-align:center;font-size:.72rem;color:var(--muted)}
+.week b{display:block;height:28px;border-radius:7px;background:var(--line);margin-bottom:4px}
+.week b.on{background:var(--accent)}
+.week b.today{outline:2px solid var(--flame);outline-offset:1px}
+@media (max-width:440px){h2{font-size:1.55rem}.principle .num{font-size:2.4rem}.card{padding:18px}}
+@media (prefers-reduced-motion:no-preference){.prog i{transition:width .4s ease}}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="bar">
+      <h1 class="brand">Carnegie Daily</h1>
+      <div class="streak" title="Days in a row"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c1 3.5 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3-1-3 0-6 1-9.5z"/></svg><span id="streakN">0</span>&nbsp;<span class="small" id="streakL">days</span></div>
+    </div>
+    <nav role="tablist">
+      <button role="tab" id="tab-today" aria-selected="true" data-view="today">Today</button>
+      <button role="tab" id="tab-read" aria-selected="false" data-view="read">Read</button>
+      <button role="tab" id="tab-all" aria-selected="false" data-view="all">All 30 principles</button>
+    </nav>
+  </header>
+
+  <main id="view-today">
+    <div>
+      <p class="eyebrow" id="todayDate"></p>
+      <h2>Today's principle</h2>
+    </div>
+    <section class="card principle" id="pCard"></section>
+    <section class="card">
+      <div class="row"><p class="eyebrow">Today's reading</p><span class="spacer"></span><span class="small muted" id="todayReadMeta"></span></div>
+      <p id="todayReadText" style="margin:8px 0 14px;font-family:var(--read);font-size:1.05rem"></p>
+      <div class="prog" style="margin-bottom:14px"><i id="todayProg"></i></div>
+      <button class="btn primary" id="goRead">Open today's reading</button>
+    </section>
+    <section class="card">
+      <p class="eyebrow" style="margin-bottom:10px">This week</p>
+      <div class="week" id="week"></div>
+    </section>
+  </main>
+
+  <main id="view-read" hidden>
+    <section class="card import" id="importBox">
+      <div>
+        <p class="eyebrow">Your copy of the book</p>
+        <h2 style="font-size:1.5rem">Load the book to read it here</h2>
+      </div>
+      <p style="margin:0;font-family:var(--read);font-size:1.05rem;max-width:60ch">Choose the ebook or text file you own. The app splits it into short daily readings and remembers your place. The file stays on this device and is never uploaded.</p>
+      <div class="row">
+        <label class="file btn primary"><input type="file" id="fileIn" accept=".epub,.txt,.md,.html,.htm,text/plain">Choose file (.epub or .txt)</label>
+        <span class="small muted" id="importMsg"></span>
+      </div>
+      <details>
+        <summary class="small" style="cursor:pointer">Or paste the text instead</summary>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+          <textarea id="pasteIn" placeholder="Paste the book's text here. Leave a blank line between paragraphs."></textarea>
+          <div><button class="btn" id="pasteBtn">Use pasted text</button></div>
+        </div>
+      </details>
+      <p class="note">Have a PDF? Convert it to .epub or .txt first (free tools like Calibre do this), then load it here.</p>
+    </section>
+
+    <section id="reader" hidden style="display:flex;flex-direction:column;gap:18px">
+      <div>
+        <div class="row"><p class="eyebrow" id="sessLabel"></p><span class="spacer"></span><span class="small muted" id="sessMins"></span></div>
+        <div class="prog" style="margin-top:8px"><i id="readProg"></i></div>
+      </div>
+      <article class="reading" id="readingText"></article>
+      <div class="row">
+        <button class="btn" id="prevBtn">Previous</button>
+        <span class="spacer"></span>
+        <button class="btn" id="nextBtn">Skip ahead</button>
+        <button class="btn primary" id="doneBtn">Done for today</button>
+      </div>
+      <p class="small muted" id="doneMsg" hidden></p>
+      <section class="card settings">
+        <label>Text size
+          <select id="sizeSel"><option value="1rem">Small</option><option value="1.125rem">Medium</option><option value="1.3rem">Large</option><option value="1.5rem">Extra large</option></select>
+        </label>
+        <label>Daily reading
+          <select id="lenSel"><option value="2000">About 10 min</option><option value="3000">About 15 min</option><option value="4000">About 20 min</option><option value="6000">About 30 min</option></select>
+        </label>
+        <span class="spacer"></span>
+        <button class="btn" id="removeBtn">Remove book</button>
+      </section>
+      <div class="confirm row" id="confirmBox" hidden>
+        <span>Remove the book and your reading place from this device?</span><span class="spacer"></span>
+        <button class="btn" id="cancelRemove">Keep it</button><button class="btn primary" id="okRemove">Remove</button>
+      </div>
+    </section>
+  </main>
+
+  <main id="view-all" hidden>
+    <div>
+      <p class="eyebrow">The four parts</p>
+      <h2>All 30 principles, in plain words</h2>
+      <p class="muted small" style="margin-top:6px">Short summaries written for this app, not the book's own text. Tap one to open it.</p>
+    </div>
+    <div id="allList" style="display:flex;flex-direction:column;gap:22px"></div>
+  </main>
+</div>
+
+<script>
+const PARTS=["Handling people","Getting people to like you","Winning people to your way of thinking","Leading people without resentment"];
+const P=[
+[0,"Drop criticism, blame and complaining","Criticism puts people on the defensive and wounds their pride. It rarely changes what they do, and it often breeds resentment.","Go a whole day without criticizing anyone. When you feel the urge, try to understand why they acted that way."],
+[0,"Appreciate people honestly","People want to feel valued. Sincere, specific appreciation is very different from flattery, which is cheap and easy to see through.","Tell three people something specific you appreciate about them."],
+[0,"Start from what the other person wants","Everyone is mainly focused on their own goals. To move someone, show how your idea helps them get something they care about.","Before one request today, ask yourself what's in it for them, and lead with that."],
+[1,"Take a real interest in other people","Showing curiosity about people wins friends far faster than trying to impress them.","Ask someone about their life, then ask a follow-up question about what they said."],
+[1,"Smile","A warm smile tells people you're glad to see them before you say a word. It works on the phone too, because people can hear it.","Greet everyone you meet today with a real smile."],
+[1,"Remember people's names and use them","To most people, their own name is the most pleasant word they hear. Forgetting it feels like a small slight.","Learn one new name today and use it at least twice in the conversation."],
+[1,"Listen well and let others talk about themselves","Being a good listener makes you seem like a good conversationalist. People remember how you made them feel heard.","In your next conversation, ask questions and talk less than half the time."],
+[1,"Talk about what interests them","The quickest way into someone's good graces is through the things they care about most.","Find out what one person is excited about right now and steer the talk there."],
+[1,"Make people feel important, and mean it","Everyone wants to feel they matter. Sincere recognition of someone's worth is one of the most powerful things you can offer.","Notice something you admire in someone and tell them directly."],
+[2,"Avoid arguments","You can't truly win an argument. Even if you win the point, the other person digs in and resents you.","When a disagreement starts, look for the point you agree on instead of fighting the rest."],
+[2,"Respect other opinions; never say “you're wrong”","Telling someone they're wrong attacks their judgment and pride, so they defend their view harder.","Swap “you're wrong” for “I might be mistaken, let's check the facts together.”"],
+[2,"Admit your mistakes quickly and fully","Owning a mistake before anyone else points it out disarms criticism and earns respect.","Admit one error today, right away, without excuses."],
+[2,"Begin in a friendly way","People are far easier to persuade when you open with warmth than when you open with anger.","Start your next tough conversation by saying something kind or appreciative."],
+[2,"Get early yeses","Starting with points you both agree on builds momentum. A quick “no” is hard for people to take back.","Open a discussion with two or three questions the other person will answer yes to."],
+[2,"Let the other person do most of the talking","People like to be heard, and you learn what matters to them. Interrupting makes them stop listening.","Let someone finish their whole point today before you respond."],
+[2,"Let them feel the idea is theirs","People believe in ideas they helped create far more than ideas handed to them.","Offer a suggestion as a question and let the other person shape it."],
+[2,"See things from their side","There is usually a reason people think and act as they do. Find it, and you hold the key to working with them.","Before reacting to someone today, ask yourself how you'd feel in their position."],
+[2,"Show sympathy for their ideas and feelings","Saying you understand why someone feels as they do calms things down and opens them up.","Use the words “I don't blame you for feeling that way” and mean them."],
+[2,"Appeal to their better motives","Most people like to see themselves as fair and decent. Speak to that side of them.","Assume the best of someone today and tell them you trust them to do the right thing."],
+[2,"Make your ideas vivid","Plain facts aren't always enough. A demonstration or a striking example makes an idea stick.","Present one idea today with a story, a demo or a picture instead of just words."],
+[2,"Offer a challenge","People like the chance to prove themselves and outdo others. A challenge can motivate where money can't.","Frame a task as a challenge worth rising to."],
+[3,"Start with praise and honest appreciation","Hard news is easier to accept after people hear what they're doing well.","Before giving feedback today, start with something real you appreciate."],
+[3,"Point out mistakes indirectly","A gentle, indirect nudge lets people fix errors without feeling attacked.","Instead of “but” after praise, use “and” to lead into the improvement."],
+[3,"Talk about your own mistakes first","Correction goes down easier when you admit you're far from perfect yourself.","Share one of your own past mistakes before correcting someone."],
+[3,"Ask questions instead of giving orders","Questions make people feel respected and invite their ideas. Orders breed resistance.","Turn one instruction today into a question like “What do you think about doing it this way?”"],
+[3,"Let the other person save face","Embarrassing someone, even when you're right, damages their dignity and your relationship.","Correct someone privately today, and give them an easy way out."],
+[3,"Praise every improvement","Specific praise for small steps encourages people to keep improving.","Praise someone's progress today, and say exactly what got better."],
+[3,"Give people a good reputation to live up to","When you show you believe someone has a quality, they work hard not to let you down.","Tell someone you see a strength in them that you'd like them to use more."],
+[3,"Encourage, and make faults seem easy to fix","If a mistake seems easy to correct, people feel able to do it. If it seems huge, they give up.","Tell someone who's struggling that the fix is well within their reach."],
+[3,"Make people glad to do what you suggest","People cooperate more happily when they see what's in it for them and feel good about the request.","Before asking for help today, think about how the other person benefits, and say it."]
+];
+
+/* ---------- storage (safe) ---------- */
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
+  del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const dayKey=d=>{const x=d||new Date();return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0")};
+const dayNum=s=>{const [y,m,d]=s.split("-").map(Number);return Math.round(Date.UTC(y,m-1,d)/864e5)};
+const TODAY=dayKey();
+
+let state=Object.assign({start:TODAY,readDays:[],practiced:{},pos:0,len:3000,size:"1.125rem",offset:0},store.get("cd_state",{}));
+let book=store.get("cd_book",null); // [[type,text],...]
+let memBook=null;
+function save(){store.set("cd_state",state)}
+if(!store.get("cd_state",null))save();
+
+/* ---------- principle of the day ---------- */
+function todayIndex(){return (((dayNum(TODAY)-dayNum(state.start))%30)+30)%30}
+let shown=todayIndex();
+function renderPrinciple(){
+  const p=P[shown],isToday=shown===todayIndex(),done=state.practiced[shown]===TODAY;
+  document.getElementById("pCard").innerHTML=`
+    <div class="head"><div class="num">${shown+1}</div><div>
+      <p class="eyebrow">Part ${p[0]+1} · ${PARTS[p[0]]}${isToday?"":" · browsing"}</p>
+      <h2 style="font-size:1.6rem">${p[1]}</h2></div></div>
+    <p class="why">${p[2]}</p>
+    <div class="try"><strong>Try it today</strong>${p[3]}</div>
+    <div class="row" style="margin-top:16px">
+      <button class="btn" id="pPrev" aria-label="Previous principle">←</button>
+      <button class="btn" id="pNext" aria-label="Next principle">→</button>
+      ${isToday?"":'<button class="btn" id="pBack">Back to today</button>'}
+      <span class="spacer"></span>
+      <button class="btn ${done?"done":"primary"}" id="pDone">${done?"Practiced today ✓":"I practiced this"}</button>
+    </div>`;
+  pPrev.onclick=()=>{shown=(shown+29)%30;renderPrinciple()};
+  pNext.onclick=()=>{shown=(shown+1)%30;renderPrinciple()};
+  if(!isToday)pBack.onclick=()=>{shown=todayIndex();renderPrinciple()};
+  pDone.onclick=()=>{if(state.practiced[shown]===TODAY)delete state.practiced[shown];else state.practiced[shown]=TODAY;save();renderPrinciple();renderAll()};
+}
+
+/* ---------- streak & week ---------- */
+function activeDays(){const s=new Set(state.readDays);Object.values(state.practiced).forEach(d=>s.add(d));return s}
+function renderStreak(){
+  const s=activeDays();let n=0;const d=new Date();
+  if(!s.has(dayKey(d)))d.setDate(d.getDate()-1);
+  while(s.has(dayKey(d))){n++;d.setDate(d.getDate()-1)}
+  streakN.textContent=n;streakL.textContent=n===1?"day":"days";
+  const w=document.getElementById("week");w.innerHTML="";
+  for(let i=6;i>=0;i--){const x=new Date();x.setDate(x.getDate()-i);const k=dayKey(x);
+    w.insertAdjacentHTML("beforeend",`<span><b class="${s.has(k)?"on":""} ${i===0?"today":""}"></b>${x.toLocaleDateString(undefined,{weekday:"short"})}</span>`)}
+}
+
+/* ---------- book parsing ---------- */
+const clean=t=>t.replace(/\s+/g," ").trim();
+const words=t=>t?t.split(" ").length:0;
+function looksHeading(line){
+  if(line.length>80||line.length<2)return false;
+  if(/^(chapter|part|principle|section|preface|introduction|contents|book)\b/i.test(line))return true;
+  if(/^[A-Z0-9 .,'’:\-—&]+$/.test(line)&&/[A-Z]/.test(line)&&line.split(" ").length<=12)return true;
+  if(/^\d{1,2}[.)]?\s+[A-Z]/.test(line)&&!/[.!?,;]$/.test(line))return true;
+  return false;
+}
+function parseText(txt){
+  const out=[];txt=txt.replace(/\r/g,"");
+  txt.split(/\n\s*\n/).forEach(par=>{
+    const lines=par.split("\n").map(l=>l.trim()).filter(Boolean);
+    if(!lines.length)return;
+    if(lines.length===1&&looksHeading(lines[0])){out.push(["h",lines[0]]);return}
+    if(looksHeading(lines[0])&&lines.length>1){out.push(["h",lines.shift()])}
+    const t=clean(lines.join(" "));if(t)out.push(["p",t]);
+  });
+  return out;
+}
+function parseHTML(html){
+  const doc=new DOMParser().parseFromString(html,"text/html");const out=[];
+  doc.querySelectorAll("script,style").forEach(e=>e.remove());
+  const els=doc.body?doc.body.querySelectorAll("h1,h2,h3,h4,h5,p,li,blockquote,pre"):[];
+  els.forEach(el=>{if(el.closest("li,blockquote")&&el.closest("li,blockquote")!==el)return;
+    const t=clean(el.textContent);if(!t)return;
+    out.push([/^H\d$/.test(el.tagName)?"h":"p",t])});
+  if(!out.length&&doc.body)return parseText(doc.body.textContent);
+  return out;
+}
+async function parseEpub(file){
+  if(!window.JSZip)throw new Error("The ebook reader didn't load. Check your connection, or use a .txt file.");
+  const zip=await JSZip.loadAsync(file);
+  const cx=new DOMParser().parseFromString(await zip.file("META-INF/container.xml").async("string"),"application/xml");
+  const opfPath=cx.querySelector("rootfile").getAttribute("full-path");
+  const base=opfPath.includes("/")?opfPath.slice(0,opfPath.lastIndexOf("/")+1):"";
+  const opf=new DOMParser().parseFromString(await zip.file(opfPath).async("string"),"application/xml");
+  const man={};opf.querySelectorAll("manifest > item").forEach(i=>man[i.getAttribute("id")]=i.getAttribute("href"));
+  let out=[];
+  for(const ref of opf.querySelectorAll("spine > itemref")){
+    const href=man[ref.getAttribute("idref")];if(!href)continue;
+    const parts=(base+decodeURIComponent(href.split("#")[0])).split("/"),res=[];
+    parts.forEach(p=>{if(p==="..")res.pop();else if(p&&p!==".")res.push(p)});
+    const f=zip.file(res.join("/"));if(!f)continue;
+    out=out.concat(parseHTML(await f.async("string")));
+  }
+  return out;
+}
+function setBook(blocks){
+  if(!blocks||blocks.filter(b=>b[0]==="p").length<3){importMsg.textContent="Couldn't find readable text in that file. Try a .txt or .epub version.";return}
+  state.pos=0;save();
+  if(store.set("cd_book",blocks)){book=blocks;memBook=null}else{book=null;memBook=blocks;
+    importMsg.textContent="This browser won't save the book, so you'll need to load it again next time."}
+  renderReader();renderTodayReading();
+}
+fileIn.onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;importMsg.textContent="Reading "+f.name+"…";
+  try{const n=f.name.toLowerCase();
+    if(n.endsWith(".epub"))setBook(await parseEpub(f));
+    else{const t=await f.text();setBook(/\.html?$/.test(n)?parseHTML(t):parseText(t))}
+  }catch(err){importMsg.textContent=err.message||"That file couldn't be opened. Try a .txt or .epub version."}
+  fileIn.value="";
+};
+pasteBtn.onclick=()=>{const t=pasteIn.value;if(t.trim().length<200){importMsg.textContent="Paste a longer piece of text first.";return}setBook(parseText(t));pasteIn.value=""};
+
+/* ---------- sessions ---------- */
+const B=()=>book||memBook;
+function sessions(){
+  const b=B();if(!b)return[];const target=+state.len,s=[];let start=0,w=0;
+  for(let i=0;i<b.length;i++){
+    if(b[i][0]==="h"&&i>start&&w>=target*.5){s.push(start);start=i;w=0}
+    w+=words(b[i][1]);
+    if(w>=target&&b[i][0]==="p"&&(i+1>=b.length||b[i+1][0]!=="h"||w>=target*1.5)){s.push(start);start=i+1;w=0}
+  }
+  if(start<b.length)s.push(start);
+  return s;
+}
+function curSession(ss){let k=0;for(let i=0;i<ss.length;i++)if(ss[i]<=state.pos)k=i;return k}
+const esc=t=>t.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+function wordsBefore(idx){const b=B();let w=0;for(let i=0;i<idx;i++)w+=words(b[i][1]);return w}
+let totalW=0;
+function renderReader(){
+  const b=B();importBox.hidden=!!b;reader.hidden=!b;if(!b)return;
+  totalW=wordsBefore(b.length);
+  const ss=sessions(),k=curSession(ss),from=ss[k],to=k+1<ss.length?ss[k+1]:b.length;
+  let html="",w=0;for(let i=from;i<to;i++){w+=words(b[i][1]);html+=b[i][0]==="h"?`<h3>${esc(b[i][1])}</h3>`:`<p>${esc(b[i][1])}</p>`}
+  readingText.innerHTML=html;
+  sessLabel.textContent=`Reading ${k+1} of ${ss.length}`;
+  sessMins.textContent=`about ${Math.max(1,Math.round(w/200))} min`;
+  readProg.style.width=(totalW?wordsBefore(from)/totalW*100:0)+"%";
+  prevBtn.disabled=k===0;nextBtn.disabled=k>=ss.length-1;
+  const doneToday=state.readDays.includes(TODAY);
+  doneBtn.textContent=k>=ss.length-1?"Finish the book":"Done for today";
+  doneMsg.hidden=!doneToday;doneMsg.textContent="Today's reading is done. Keep going if you like, or come back tomorrow.";
+  sizeSel.value=state.size;lenSel.value=String(state.len);
+}
+function go(delta){const ss=sessions(),k=curSession(ss),n=Math.min(Math.max(0,k+delta),ss.length-1);state.pos=ss[n];save();renderReader();renderTodayReading();window.scrollTo({top:0})}
+prevBtn.onclick=()=>go(-1);nextBtn.onclick=()=>go(1);
+doneBtn.onclick=()=>{if(!state.readDays.includes(TODAY))state.readDays.push(TODAY);state.readDays=state.readDays.slice(-400);save();renderStreak();go(1)};
+sizeSel.onchange=()=>{state.size=sizeSel.value;applySize();save()};
+lenSel.onchange=()=>{state.len=+lenSel.value;save();renderReader();renderTodayReading()};
+function applySize(){document.documentElement.style.setProperty("--fs-read",state.size)}
+removeBtn.onclick=()=>{confirmBox.hidden=false};
+cancelRemove.onclick=()=>{confirmBox.hidden=true};
+okRemove.onclick=()=>{store.del("cd_book");book=null;memBook=null;state.pos=0;save();confirmBox.hidden=true;importMsg.textContent="";renderReader();renderTodayReading()};
+
+/* ---------- today summary ---------- */
+function renderTodayReading(){
+  const b=B();
+  if(!b){todayReadMeta.textContent="";todayReadText.textContent="Load your copy of the book, and a short reading will be ready here each day.";todayProg.style.width="0";goRead.textContent="Load the book";return}
+  const ss=sessions(),k=curSession(ss),from=ss[k],to=k+1<ss.length?ss[k+1]:b.length;
+  let w=0,first="";for(let i=from;i<to;i++){w+=words(b[i][1]);if(!first&&b[i][0]==="h")first=b[i][1]}
+  if(!first){const p=b[from][1];first="“"+p.split(" ").slice(0,14).join(" ")+"…”"}
+  todayReadMeta.textContent=`Reading ${k+1} of ${ss.length} · about ${Math.max(1,Math.round(w/200))} min`;
+  todayReadText.textContent=(state.readDays.includes(TODAY)?"Done for today. Up next: ":"")+first;
+  const tw=wordsBefore(b.length);todayProg.style.width=(tw?wordsBefore(from)/tw*100:0)+"%";
+  goRead.textContent=state.readDays.includes(TODAY)?"Read ahead":"Open today's reading";
+}
+goRead.onclick=()=>show("read");
+
+/* ---------- all principles ---------- */
+let openP=-1;
+function renderAll(){
+  allList.innerHTML=PARTS.map((name,pi)=>`<div class="part"><h3>Part ${pi+1}: ${name}</h3><ul class="plist">${
+    P.map((p,i)=>p[0]!==pi?"":`<li><button data-i="${i}" aria-expanded="${openP===i}"><span class="n">${i+1}</span><span class="t">${p[1]}</span>${state.practiced[i]?'<span class="ok">✓ '+(state.practiced[i]===TODAY?"today":"practiced")+'</span>':""}</button>${openP===i?`<div class="detail"><p style="margin:0 0 8px">${p[2]}</p><p style="margin:0"><em>Try it:</em> ${p[3]}</p></div>`:""}</li>`).join("")
+  }</ul></div>`).join("");
+  allList.querySelectorAll("button[data-i]").forEach(bt=>bt.onclick=()=>{const i=+bt.dataset.i;openP=openP===i?-1:i;renderAll()});
+}
+
+/* ---------- views ---------- */
+function show(v){
+  ["today","read","all"].forEach(n=>{document.getElementById("view-"+n).hidden=n!==v;document.getElementById("tab-"+n).setAttribute("aria-selected",n===v)});
+  if(location.hash!=="#"+v)history.replaceState(null,"","#"+v);window.scrollTo({top:0});
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>show(b.dataset.view));
+window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(["today","read","all"].includes(h))show(h)});
+
+todayDate.textContent=new Date().toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"});
+applySize();renderPrinciple();renderStreak();renderReader();renderTodayReading();renderAll();
+{const h=location.hash.slice(1);if(["read","all"].includes(h))show(h)}
+</script>
+<script>if("serviceWorker" in navigator){addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}</script>
+</body>
+</html>
